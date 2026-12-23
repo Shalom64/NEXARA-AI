@@ -1,0 +1,66 @@
+from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from backend.config import settings
+from backend.db import get_db, init_db
+from backend.models import PaperTrade
+from market_data.dexscreener import MarketDataError, normalize_pair, search_pairs
+from agents.core import market_quality_agent
+from paper_trading.engine import get_or_create_account, open_paper_trade
+
+app = FastAPI(title=settings.app_name, version="0.1.0",
+    description="Transparent market research and paper-trading only. No live execution.")
+
+@app.on_event("startup")
+def startup():
+    init_db()
+
+class PaperOrder(BaseModel):
+    token_address: str = Field(min_length=3, max_length=128)
+    symbol: str = Field(default="UNKNOWN", max_length=32)
+    price_usd: float = Field(gt=0)
+    size_usd: float = Field(gt=0)
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "mode": "paper_trading_only"}
+
+@app.get("/api/scanner/search")
+async def scanner_search(q: str = Query(min_length=1, max_length=100)):
+    try:
+        pairs = await search_pairs(q)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    normalized = [normalize_pair(pair) for pair in pairs]
+    return {"source": "DexScreener", "count": len(normalized), "pairs": normalized}
+
+@app.get("/api/agents/market-quality")
+async def market_quality(q: str = Query(min_length=1, max_length=100)):
+    try:
+        pairs = await search_pairs(q)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return [market_quality_agent(normalize_pair(pair)).to_dict() for pair in pairs]
+
+@app.get("/api/paper-trading/account")
+def paper_account(db: Session = Depends(get_db)):
+    account = get_or_create_account(db)
+    return {"virtual_balance_usd": account.balance, "mode": "paper_trading_only"}
+
+@app.get("/api/paper-trading/trades")
+def paper_trades(db: Session = Depends(get_db)):
+    trades = db.query(PaperTrade).order_by(PaperTrade.id.desc()).limit(100).all()
+    return [{"id": t.id, "symbol": t.symbol, "side": t.side, "quantity": t.quantity,
+        "entry_price": t.entry_price, "fee_paid": t.fee_paid, "status": t.status,
+        "created_at": t.created_at.isoformat()} for t in trades]
+
+@app.post("/api/paper-trading/orders", status_code=201)
+def paper_order(order: PaperOrder, db: Session = Depends(get_db)):
+    try:
+        trade = open_paper_trade(db, order.token_address, order.symbol,
+            order.price_usd, order.size_usd)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": trade.id, "symbol": trade.symbol, "side": trade.side,
+        "quantity": trade.quantity, "entry_price": trade.entry_price,
+        "fee_paid": trade.fee_paid, "mode": "paper_trading_only"}
