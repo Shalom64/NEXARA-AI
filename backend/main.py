@@ -6,9 +6,10 @@ from backend.db import get_db, init_db
 from backend.models import PaperTrade
 from market_data.dexscreener import MarketDataError, normalize_pair, search_pairs
 from agents.core import market_quality_agent
+from agents.suite import run_agent_suite
 from paper_trading.engine import get_or_create_account, open_paper_trade
 
-app = FastAPI(title=settings.app_name, version="0.1.0",
+app = FastAPI(title=settings.app_name, version="0.2.0",
     description="Transparent market research and paper-trading only. No live execution.")
 
 @app.on_event("startup")
@@ -41,6 +42,15 @@ async def market_quality(q: str = Query(min_length=1, max_length=100)):
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return [market_quality_agent(normalize_pair(pair)).to_dict() for pair in pairs]
+
+@app.get("/api/agents/suite")
+async def agent_suite(q: str = Query(min_length=1, max_length=100)):
+    try:
+        pairs = await search_pairs(q)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return [{"pair": normalize_pair(pair), "agents": run_agent_suite(normalize_pair(pair))}
+            for pair in pairs]
 
 @app.get("/api/paper-trading/account")
 def paper_account(db: Session = Depends(get_db)):
