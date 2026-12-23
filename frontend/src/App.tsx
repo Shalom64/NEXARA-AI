@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const DEFAULT_API = import.meta.env.VITE_API_URL || '';
+const DEFAULT_API = import.meta.env.VITE_API_URL || 'https://nexara-ai-api.onrender.com';
 type Pair = { chain_id?: string; base_token?: string; price_usd?: number | null; liquidity_usd?: number | null; volume_24h_usd?: number | null; data_quality: string; url?: string };
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const savedApi = () => { try { return localStorage.getItem('nexara_api_url') ?? DEFAULT_API; } catch { return DEFAULT_API; } };
