@@ -8,8 +8,9 @@ from market_data.dexscreener import MarketDataError, normalize_pair, search_pair
 from agents.core import market_quality_agent
 from agents.suite import run_agent_suite
 from paper_trading.engine import get_or_create_account, open_paper_trade
+from backtesting.engine import run_ema_backtest
 
-app = FastAPI(title=settings.app_name, version="0.2.0",
+app = FastAPI(title=settings.app_name, version="0.3.0",
     description="Transparent market research and paper-trading only. No live execution.")
 
 @app.on_event("startup")
@@ -21,6 +22,14 @@ class PaperOrder(BaseModel):
     symbol: str = Field(default="UNKNOWN", max_length=32)
     price_usd: float = Field(gt=0)
     size_usd: float = Field(gt=0)
+
+class BacktestRequest(BaseModel):
+    candles: list[dict[str, float]] = Field(min_length=1, max_length=10000)
+    fast_period: int = Field(default=9, ge=1, le=200)
+    slow_period: int = Field(default=21, ge=2, le=500)
+    starting_balance: float = Field(default=5.0, gt=0)
+    fee_bps: float = Field(default=10.0, ge=0, le=1000)
+    slippage_bps: float = Field(default=20.0, ge=0, le=1000)
 
 @app.get("/health")
 def health():
@@ -51,6 +60,15 @@ async def agent_suite(q: str = Query(min_length=1, max_length=100)):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return [{"pair": normalize_pair(pair), "agents": run_agent_suite(normalize_pair(pair))}
             for pair in pairs]
+
+@app.post("/api/backtesting/ema")
+def backtest_ema(request: BacktestRequest):
+    try:
+        return run_ema_backtest(request.candles, request.fast_period, request.slow_period,
+            request.starting_balance, fee_bps=request.fee_bps,
+            slippage_bps=request.slippage_bps)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 @app.get("/api/paper-trading/account")
 def paper_account(db: Session = Depends(get_db)):
