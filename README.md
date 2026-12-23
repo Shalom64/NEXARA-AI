@@ -24,6 +24,26 @@ npm run dev
 
 Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite. Set `CORS_ORIGINS` in `.env` when the frontend is served from a different origin.
 
+## Android APK download
+
+**[Download the latest NEXARA AI APK](https://github.com/Shalom64/NEXARA-AI/releases/download/android-latest/app-debug.apk)**
+
+Android 10+ (API 29), ARMv7 32-bit and ARM64. Download, allow installation from your browser/files app when Android prompts, then install. This is a debug-signed sideload build, not a Play Store release. GitHub Actions updates this release asset after successful Android builds.
+
+## Deploy the backend API
+
+The APK does not contain the Python API server. Deploy it separately:
+
+1. Open the [Render Blueprint deployment](https://render.com/deploy?repo=https://github.com/Shalom64/NEXARA-AI).
+2. Sign in to Render, review the service settings, and create the web service.
+3. Wait until Render reports the service as live, then copy its HTTPS service URL.
+4. Open NEXARA AI → Connection Settings, paste the HTTPS URL, save, and tap Test connection.
+5. When the app reports the backend online, use Scan market and Refresh account.
+
+The included blueprint uses Render's free web-service tier and temporary SQLite storage under /tmp. It can sleep and its database can reset after restart or redeploy. It is suitable for trying live API access, **not durable paper-trade records**. For ongoing records, upgrade to persistent storage or managed PostgreSQL and configure DATABASE_URL. The backend must use HTTPS. CORS includes the Android app origin.
+
+For another Docker host, set DATABASE_URL to persistent storage and CORS_ORIGINS=https://appassets.androidplatform.net (plus any web dashboard origins).
+
 ## Android APK
 
 The Android project builds a sideloadable debug APK for Android 10+ (minSdk 29). The package includes the React dashboard and supports ARMv7 (32-bit) and ARM64 devices. GitHub Actions builds the APK on changes to the Android or frontend folders and publishes it as the `NEXARA-AI-Android-APK` workflow artifact. Open the repository's Actions tab, select the successful **Build Android APK** run, and download the artifact ZIP. Extract `app-debug.apk` and install it on the phone. Android may ask you to allow installation from that source. This is a debug-signed test build, not a Play Store release.
