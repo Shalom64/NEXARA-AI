@@ -1,0 +1,27 @@
+from agents.core import market_quality_agent
+from market_data.dexscreener import normalize_pair
+from risk.engine import assess_position
+from strategies.rules import ema, ema_cross_signal
+
+def test_risk_caps_position_at_ten_percent():
+    result = assess_position(5.0, 2.0)
+    assert result.allowed and result.position_usd == 0.5
+
+def test_risk_rejects_nonpositive_balance():
+    assert not assess_position(0, 1).allowed
+
+def test_ema_returns_empty_for_short_series():
+    assert ema([1, 2], 3) == []
+
+def test_ema_cross_has_insufficient_data():
+    assert ema_cross_signal([1, 2, 3], 2, 4) == "insufficient_data"
+
+def test_pair_normalizer_marks_missing_fields():
+    normalized = normalize_pair({"baseToken": {"symbol": "ABC"}})
+    assert normalized["data_quality"] == "incomplete"
+    assert normalized["price_usd"] is None
+
+def test_agent_does_not_invent_missing_price():
+    result = market_quality_agent({"price_usd": None, "liquidity_usd": None})
+    assert result.score is None
+    assert any("Missing USD price" in warning for warning in result.warnings)
