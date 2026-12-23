@@ -7,7 +7,7 @@ class RiskDecision:
     reason: str
 
 def assess_position(balance: float, requested_usd: float, max_fraction: float = 0.10,
-                    min_trade_usd: float = 0.50, current_exposure_usd: float = 0.0,
+                    min_trade_usd: float = 0.05, current_exposure_usd: float = 0.0,
                     max_total_exposure_fraction: float = 0.30) -> RiskDecision:
     if balance <= 0 or requested_usd <= 0 or current_exposure_usd < 0:
         return RiskDecision(False, 0.0, "Balance, request and exposure values are invalid.")
