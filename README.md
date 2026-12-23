@@ -1,46 +1,59 @@
 # NEXARA AI
 
-Open-source meme-coin research and **paper-trading only** platform. No wallet connection, private-key handling, signing, or live execution exists.
+Open-source meme-coin research and **paper-trading only** platform. No wallet connection, private-key handling, transaction signing, or live execution exists.
 
-## Quick start (backend)
+## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env
 uvicorn backend.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs`. SQLite is created automatically. Configure `DATABASE_URL` and `POLL_SECONDS` in `.env` (copy `.env.example`). The scanner uses DexScreener public endpoints; unavailable upstream data is reported as unavailable, never fabricated. API limits and hosting sleep may prevent continuous operation.
+Open `http://127.0.0.1:8000/docs`. SQLite is created automatically. The scanner queries the public DexScreener search endpoint on demand. Provider omissions remain null; provider failures return an explicit error. API limits and hosting sleep may prevent continuous operation.
 
 ## Frontend
 
 ```bash
-cd frontend && npm install && npm run dev
+cd frontend
+npm install
+npm run dev
 ```
 
-Set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The UI is a functional research console; charts and live data appear only when the API supplies real observations.
+Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite.
 
 ## Paper trading
 
-Default virtual balance: 5 USDT. Create a paper order through `POST /api/paper-trading/orders`. Fees and slippage are charged in simulation. This application does not place real trades. Treat all scores as heuristic model scores, not probabilities or investment advice.
+The default virtual starting balance is 5 USDT. Read the account at `GET /api/paper-trading/account`, view entries at `GET /api/paper-trading/trades`, and submit a simulated buy at `POST /api/paper-trading/orders`. Fees and adverse slippage are simulated. This MVP does not yet implement closing positions, stop-loss/take-profit execution, or realized-P&L analytics.
 
-## Tests
+## Tests and CI
+
+Run backend unit tests with:
 
 ```bash
-pytest
+pytest -q
 ```
 
-## Architecture
+GitHub Actions is configured to run backend tests and build the frontend on pushes and pull requests. A green CI result must be confirmed in the repository's Actions tab; the presence of a workflow file alone is not proof that tests passed.
 
-- `backend/`: FastAPI routes, configuration, persistence, scanner and paper ledger.
-- `agents/`: independent explainable rule-based analytical agents.
-- `strategies/`: independently testable signal strategies.
-- `risk/`: position sizing and portfolio guardrails.
-- `backtesting/`: deterministic OHLCV backtest with fees/slippage.
-- `market_data/`: DexScreener adapter with strict missing-data handling.
-- `frontend/`: React + TypeScript + Tailwind dashboard.
-- `docs/`: safety model and API notes.
+## Current modules
 
-## Limitations
+- `backend/`: FastAPI endpoints, configuration, SQLAlchemy persistence.
+- `market_data/`: DexScreener adapter and defensive pair normalization.
+- `agents/`: explainable market-quality assessment agent.
+- `strategies/`: EMA calculations and basic EMA bias signal.
+- `risk/`: per-trade exposure sizing guardrail.
+- `paper_trading/`: virtual buy ledger with simulated fees and slippage.
+- `frontend/`: React + TypeScript + Vite scanner dashboard.
+- `tests/`: focused unit tests.
+- `docs/SAFETY.md`: operating boundaries and safety limitations.
 
-Sentiment is explicitly unavailable unless a provider is configured; no social sentiment is invented. DexScreener pair endpoints are public and may omit fields. This first release is a tested foundation, not a claim of production certification or profitable strategies. Review rate limits, security, database migrations, observability, and provider terms before public deployment.
+## Docker
+
+Copy `.env.example` to `.env`, then run `docker compose up --build`. SQLite data is stored in the named Docker volume.
+
+## Limitations and roadmap
+
+This is an early MVP, not a production-ready trading system. It does not yet implement the planned 12-agent suite, full strategy lab, historical backtesting, automated monitoring, sentiment analysis, or full portfolio analytics. No sentiment or missing market fields are fabricated. Scores are heuristic indicators, not calibrated probabilities or investment advice. Review provider terms, rate limits, security, database migrations, authentication, and observability before any public multi-user deployment. No profits are guaranteed.
