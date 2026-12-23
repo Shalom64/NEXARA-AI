@@ -57,3 +57,11 @@ def test_portfolio_exposure_limit_blocks_overexposure():
     result = assess_position(1.0, 0.5, current_exposure_usd=4.5)
     assert not result.allowed
     assert "exposure" in result.reason.lower()
+
+def test_api_registers_scanner_agent_backtest_and_paper_routes():
+    from backend.main import app
+    paths = {route.path for route in app.routes}
+    assert "/api/scanner/search" in paths
+    assert "/api/agents/suite" in paths
+    assert "/api/backtesting/ema" in paths
+    assert "/api/paper-trading/orders" in paths
