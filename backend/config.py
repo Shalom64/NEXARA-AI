@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     paper_start_balance: float = 5.0
     paper_fee_bps: float = 10.0
     paper_slippage_bps: float = 20.0
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
