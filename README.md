@@ -24,6 +24,12 @@ npm run dev
 
 Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite. Set `CORS_ORIGINS` in `.env` when the frontend is served from a different origin.
 
+## Android APK
+
+The Android project builds a sideloadable debug APK for Android 10+ (minSdk 29). The package includes the React dashboard and supports ARMv7 (32-bit) and ARM64 devices. GitHub Actions builds the APK on changes to the Android or frontend folders and publishes it as the `NEXARA-AI-Android-APK` workflow artifact. Open the repository's Actions tab, select the successful **Build Android APK** run, and download the artifact ZIP. Extract `app-debug.apk` and install it on the phone. Android may ask you to allow installation from that source. This is a debug-signed test build, not a Play Store release.
+
+The APK does not bundle the Python API server. To enable live scanning and the virtual account, deploy this backend to a public HTTPS host with persistent storage, then open **Connection Settings** in the app, enter the backend base URL (for example, `https://your-api-host.example`), save it, and test the connection. Configure `CORS_ORIGINS` to include `https://appassets.androidplatform.net` and any web dashboard origins you use. Configure `DATABASE_URL` for persistent storage on the host; the default SQLite file may be ephemeral on some hosting plans. Do not expose credentials in the frontend or APK. Without a deployed backend, the app shell opens but live scanner and account requests remain unavailable.
+
 ## Paper trading
 
 The default virtual starting balance is 5 USDT. The `/api/agents/suite` endpoint exposes all twelve agents, and `POST /api/backtesting/ema` runs the EMA backtest against caller-supplied OHLC candles. Read the account at `GET /api/paper-trading/account`, view entries at `GET /api/paper-trading/trades`, and submit a simulated buy at `POST /api/paper-trading/orders`. Fees and adverse slippage are simulated. This MVP does not yet implement closing positions, stop-loss/take-profit execution, or realized-P&L analytics.
