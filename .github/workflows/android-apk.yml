@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/**'
       - 'frontend/**'
+      - 'backend/**'
       - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
