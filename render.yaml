@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: nexara-ai-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: NEXARA AI
+      - key: DATABASE_URL
+        value: sqlite:////tmp/nexara.db
+      - key: CORS_ORIGINS
+        value: https://appassets.androidplatform.net
+      - key: PAPER_START_BALANCE
+        value: "5"
+      - key: PAPER_FEE_BPS
+        value: "10"
+      - key: PAPER_SLIPPAGE_BPS
+        value: "20"
