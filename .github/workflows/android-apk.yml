@@ -24,7 +24,7 @@ jobs:
       - name: Build web dashboard
         working-directory: frontend
         run: |
-          npm ci
+          npm install
           npm run build
       - name: Bundle dashboard into Android app
         run: |
@@ -46,6 +46,19 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish installable APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: NEXARA AI Android — Latest
+          body: |
+            Installable Android 10+ debug APK. Includes ARMv7 (32-bit) and ARM64 support.
+            This app is paper-trading only. The API backend must be deployed separately.
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          make_latest: true
+      - name: Verify APK exists
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish installable APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
