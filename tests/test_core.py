@@ -52,3 +52,8 @@ def test_volume_breakout_requires_volume_and_price_confirmation():
 def test_mean_reversion_identifies_extreme_deviation():
     values = [1.0] * 19 + [10.0]
     assert mean_reversion_signal(values, lookback=20, z_threshold=2.0) == "overbought_watch"
+
+def test_portfolio_exposure_limit_blocks_overexposure():
+    result = assess_position(1.0, 0.5, current_exposure_usd=4.5)
+    assert not result.allowed
+    assert "exposure" in result.reason.lower()
