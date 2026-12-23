@@ -1,7 +1,7 @@
 """Rule-based agents. Every score is a heuristic quality score, never a probability."""
 from datetime import datetime, timezone
 from typing import Any
-from agents.core import AgentResult
+from agents.core import AgentResult, market_quality_agent
 
 def _result(name: str, score: float | None, evidence=None, warnings=None, status="ok"):
     return AgentResult(name, score, evidence or [], warnings or [],
