@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite. Set `CORS_ORIGINS` in `.env` when the frontend is served from a different origin.
+Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner, a 12-agent transparent research snapshot, a paper-trade BUY ticket, a virtual balance view, and a paper-trade ledger. It does not yet include charting or historical candle ingestion. Set `CORS_ORIGINS` in `.env` when the frontend is served from a different origin.
 
 ## Android APK download
 
@@ -73,7 +73,7 @@ GitHub Actions is configured to run backend tests and build the frontend on push
 - `backtesting/`: long-only EMA historical simulation with fee, slippage, equity curve, win rate, profit factor and drawdown metrics.
 - `risk/`: per-trade exposure sizing guardrail.
 - `paper_trading/`: virtual buy ledger with simulated fees and slippage.
-- `frontend/`: React + TypeScript + Vite scanner dashboard.
+- `frontend/`: React + TypeScript + Vite research workspace, market scanner, agent snapshot, and paper portfolio UI.
 - `tests/`: focused unit tests.
 - `docs/SAFETY.md`: operating boundaries and safety limitations.
 
