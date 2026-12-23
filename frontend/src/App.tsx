@@ -1,89 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const DEFAULT_API = import.meta.env.VITE_API_URL || 'https://nexara-ai-api.onrender.com';
-type Pair = { chain_id?: string; base_token?: string; price_usd?: number | null; liquidity_usd?: number | null; volume_24h_usd?: number | null; data_quality: string; url?: string };
+type Pair = { chain_id?: string; dex_id?: string; base_token?: string; base_address?: string; pair_address?: string; price_usd?: number | null; liquidity_usd?: number | null; volume_24h_usd?: number | null; data_quality: string; url?: string };
+type Agent = { agent: string; score: number | null; status: string; evidence: string[]; warnings: string[] };
+type Trade = { id: number; symbol: string; side: string; quantity: number; entry_price: number; fee_paid: number; status: string; created_at: string };
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const savedApi = () => { try { return localStorage.getItem('nexara_api_url') ?? DEFAULT_API; } catch { return DEFAULT_API; } };
-const cleanApi = (value: string) => value.trim().replace(/\/+$/, '');
+const cleanApi = (value: string) => value.trim().replace(/\\/+$/, '');
+const money = (value?: number | null) => value == null || !Number.isFinite(value) ? '—' : value < 0.01 ? '$' + value.toPrecision(5) : '$' + value.toLocaleString(undefined, { maximumFractionDigits: 4 });
+const compact = (value?: number | null) => value == null ? '—' : '$' + Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2 }).format(value);
 
 export default function App() {
   const [query,setQuery]=useState('SOL');
   const [pairs,setPairs]=useState<Pair[]>([]);
-  const [balance,setBalance]=useState<number | null>(null);
-  const [message,setMessage]=useState('Set your HTTPS backend address below to connect live data.');
+  const [balance,setBalance]=useState<number|null>(null);
+  const [trades,setTrades]=useState<Trade[]>([]);
+  const [agents,setAgents]=useState<Agent[]>([]);
+  const [selected,setSelected]=useState<Pair|null>(null);
+  const [message,setMessage]=useState('Connect the backend to start live research.');
   const [busy,setBusy]=useState(false);
+  const [agentBusy,setAgentBusy]=useState(false);
+  const [orderBusy,setOrderBusy]=useState(false);
+  const [orderSize,setOrderSize]=useState('1');
   const [apiUrl,setApiUrl]=useState(savedApi);
   const [apiDraft,setApiDraft]=useState(savedApi);
   const [apiStatus,setApiStatus]=useState<'unknown'|'checking'|'online'|'offline'>('unknown');
-  const [installPrompt,setInstallPrompt]=useState<InstallPromptEvent | null>(null);
+  const [installPrompt,setInstallPrompt]=useState<InstallPromptEvent|null>(null);
   const [installHelp,setInstallHelp]=useState(false);
+  const [tab,setTab]=useState<'markets'|'portfolio'>('markets');
 
   useEffect(() => {
-    const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPromptEvent); };
-    const installed = () => { setInstallPrompt(null); setInstallHelp(false); };
-    window.addEventListener('beforeinstallprompt', handler);
-    window.addEventListener('appinstalled', installed);
-    return () => { window.removeEventListener('beforeinstallprompt', handler); window.removeEventListener('appinstalled', installed); };
-  }, []);
+    const handler=(event:Event)=>{event.preventDefault();setInstallPrompt(event as InstallPromptEvent)};
+    const installed=()=>{setInstallPrompt(null);setInstallHelp(false)};
+    window.addEventListener('beforeinstallprompt',handler);window.addEventListener('appinstalled',installed);
+    return ()=>{window.removeEventListener('beforeinstallprompt',handler);window.removeEventListener('appinstalled',installed)};
+  },[]);
+  useEffect(()=>{if(apiUrl) void loadAccount()},[apiUrl]);
 
-  async function installApp() {
-    if (!installPrompt) { setInstallHelp(true); return; }
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice.outcome === 'accepted') setInstallPrompt(null);
-  }
-  function saveApi(e: React.FormEvent) {
-    e.preventDefault();
-    const value = cleanApi(apiDraft);
-    if (value && !/^https:\/\//i.test(value)) { setMessage('For security, the backend address must start with https://'); return; }
-    try { localStorage.setItem('nexara_api_url', value); } catch {}
-    setApiUrl(value); setApiStatus('unknown'); setPairs([]); setBalance(null);
-    setMessage(value ? 'Backend address saved. Test the connection before scanning.' : 'Backend address cleared. Live data is disconnected.');
-  }
-  async function testConnection() {
-    if (!apiUrl) { setApiStatus('offline'); setMessage('No backend address configured. Deploy the API and paste its HTTPS address above.'); return; }
-    setApiStatus('checking');
-    try {
-      const r = await fetch(`${apiUrl}/health`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json();
-      if (d.status !== 'ok') throw new Error('Unexpected health response');
-      setApiStatus('online'); setMessage('Backend connected. Paper-trading API is reachable.');
-      await loadAccount();
-    } catch (err) { setApiStatus('offline'); setMessage(`Backend connection failed: ${String(err)}. Check the URL, HTTPS and backend CORS settings.`); }
-  }
-  async function scan(e: React.FormEvent) {
-    e.preventDefault();
-    if (!apiUrl) { setMessage('Configure and test your HTTPS backend address first.'); return; }
-    setBusy(true); setMessage('Fetching live provider data…');
-    try {
-      const r=await fetch(`${apiUrl}/api/scanner/search?q=${encodeURIComponent(query)}`);
-      if(!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
-      const d=await r.json(); setPairs(d.pairs); setMessage(`Received ${d.count} pairs from ${d.source}.`);
-    } catch(err) { setMessage(`Market data unavailable: ${String(err)}`); setPairs([]); }
-    finally { setBusy(false); }
-  }
-  async function loadAccount() {
-    if (!apiUrl) return;
-    try {
-      const r=await fetch(`${apiUrl}/api/paper-trading/account`);
-      if(!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d=await r.json(); setBalance(d.virtual_balance_usd);
-    } catch { setBalance(null); }
-  }
+  async function installApp(){if(!installPrompt){setInstallHelp(true);return}await installPrompt.prompt();const choice=await installPrompt.userChoice;if(choice.outcome==='accepted')setInstallPrompt(null)}
+  function saveApi(e:React.FormEvent){e.preventDefault();const value=cleanApi(apiDraft);if(value&&!/^https:\\/\\//i.test(value)){setMessage('For security, use an HTTPS backend address.');return}try{localStorage.setItem('nexara_api_url',value)}catch{}setApiUrl(value);setApiStatus('unknown');setPairs([]);setAgents([]);setBalance(null);setMessage(value?'Backend saved. Test the connection to verify it.':'Backend address cleared.')}
+  async function testConnection(){if(!apiUrl){setApiStatus('offline');setMessage('Enter your deployed HTTPS API URL first.');return}setApiStatus('checking');try{const r=await fetch(apiUrl+'/health');if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d.status!=='ok')throw new Error('Unexpected health response');setApiStatus('online');setMessage('API online • paper-trading mode confirmed.');await loadAccount();await loadTrades()}catch(err){setApiStatus('offline');setMessage('Connection failed: '+String(err))}}
+  async function scan(e?:React.FormEvent){e?.preventDefault();if(!apiUrl){setMessage('Configure the backend URL first.');return}setBusy(true);setMessage('Loading provider market data…');try{const r=await fetch(apiUrl+'/api/scanner/search?q='+encodeURIComponent(query));if(!r.ok)throw new Error('HTTP '+r.status+' '+await r.text());const d=await r.json();setPairs(d.pairs||[]);setSelected((d.pairs||[])[0]||null);setAgents([]);setMessage(d.count+' pairs received from '+d.source+'. Select a pair for research.')}catch(err){setPairs([]);setSelected(null);setMessage('Market data unavailable: '+String(err))}finally{setBusy(false)}}
+  async function loadAccount(){if(!apiUrl)return;try{const r=await fetch(apiUrl+'/api/paper-trading/account');if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();setBalance(d.virtual_balance_usd)}catch{setBalance(null)}}
+  async function loadTrades(){if(!apiUrl)return;try{const r=await fetch(apiUrl+'/api/paper-trading/trades');if(!r.ok)throw new Error('HTTP '+r.status);setTrades(await r.json())}catch{setTrades([])}}
+  async function analyze(pair:Pair){if(!apiUrl)return;setSelected(pair);setAgentBusy(true);setAgents([]);try{const r=await fetch(apiUrl+'/api/agents/suite?q='+encodeURIComponent(pair.base_token||query));if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();const match=d.find((x:{pair?:Pair})=>x.pair?.pair_address===pair.pair_address)||d[0];setAgents(match?.agents||[]);if(!match)setMessage('No agent result was returned for this pair.')}catch(err){setMessage('Research agents unavailable: '+String(err))}finally{setAgentBusy(false)}}
+  async function paperBuy(){if(!selected?.base_address||!selected.price_usd||!apiUrl){setMessage('Select a pair with a valid token address and price first.');return}const size=Number(orderSize);if(!Number.isFinite(size)||size<=0){setMessage('Enter a valid paper order size greater than zero.');return}setOrderBusy(true);try{const r=await fetch(apiUrl+'/api/paper-trading/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token_address:selected.base_address,symbol:selected.base_token||'UNKNOWN',price_usd:selected.price_usd,size_usd:size})});const d=await r.json();if(!r.ok)throw new Error(d.detail||'HTTP '+r.status);setMessage('Paper BUY recorded for '+d.symbol+'. No real transaction was sent.');await loadAccount();await loadTrades()}catch(err){setMessage('Paper order rejected: '+String(err))}finally{setOrderBusy(false)}}
+  const openTrades=useMemo(()=>trades.filter(t=>t.status==='OPEN').length,[trades]);
+  const quality=agents.find(a=>a.agent==='market_quality');
+  const scored=agents.filter(a=>a.score!==null);
+  const average=scored.length?scored.reduce((sum,a)=>sum+(a.score||0),0)/scored.length:null;
 
   return <main className="shell">
-    <header><div><div className="eyebrow">INTELLIGENCE • RESEARCH • SIMULATION</div><h1>NEXARA <span>AI</span></h1><p>Digital asset research terminal</p></div><div className="badge">● PAPER MODE ONLY</div></header>
-    <section className="install-card"><div><strong>Take NEXARA AI with you</strong><p>Install the dashboard on your Android home screen for an app-like experience.</p></div><button onClick={installApp}>Install app</button>{installHelp&&<p className="status">In Chrome, open the ⋮ menu and choose “Install app” or “Add to Home screen”.</p>}</section>
-    <section className="panel"><div className="section-head"><div><small>CONNECTION SETTINGS</small><h2>Connect your backend</h2></div><span className={apiStatus==='online'?'good':apiStatus==='offline'?'warn':'live'}>● {apiStatus.toUpperCase()}</span></div>
-      <form onSubmit={saveApi}><input value={apiDraft} onChange={e=>setApiDraft(e.target.value)} aria-label="Backend HTTPS URL" placeholder="https://your-nexara-api.example.com" inputMode="url"/><button type="submit">Save URL</button><button type="button" onClick={testConnection} disabled={apiStatus==='checking'}>{apiStatus==='checking'?'Testing…':'Test connection'}</button></form>
-      <p className="status">Use the public HTTPS URL of your deployed NEXARA FastAPI backend. This setting is saved on this device. Do not enter passwords or API secrets here.</p>
-    </section>
-    <section className="cards"><article><small>VIRTUAL BALANCE</small><strong>{balance===null?'—':`$${balance.toFixed(2)}`}</strong><button onClick={loadAccount} disabled={!apiUrl}>Refresh account</button></article><article><small>MARKET DATA</small><strong>DexScreener</strong><p>Public provider • live lookup</p></article><article><small>EXECUTION</small><strong>Disabled</strong><p>No wallet or real orders</p></article></section>
-    <section className="panel"><div className="section-head"><div><small>MARKET SCANNER</small><h2>Discover trading pairs</h2></div><span className="live">● LIVE LOOKUP</span></div>
-      <form onSubmit={scan}><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Token search" placeholder="Token name or symbol"/><button disabled={busy||!apiUrl}>{busy?'Scanning…':'Scan market'}</button></form><p className="status">{message}</p>
-      <div className="table-wrap"><table><thead><tr><th>ASSET</th><th>CHAIN</th><th>PRICE USD</th><th>LIQUIDITY</th><th>24H VOLUME</th><th>DATA</th></tr></thead><tbody>{pairs.map((p,i)=><tr key={p.url||i}><td>{p.base_token||'Unknown'}</td><td>{p.chain_id||'—'}</td><td>{p.price_usd===null||p.price_usd===undefined?'—':`$${p.price_usd}`}</td><td>{p.liquidity_usd===null||p.liquidity_usd===undefined?'—':`$${p.liquidity_usd.toLocaleString()}`}</td><td>{p.volume_24h_usd===null||p.volume_24h_usd===undefined?'—':`$${p.volume_24h_usd.toLocaleString()}`}</td><td><span className={p.data_quality==='complete'?'good':'warn'}>{p.data_quality}</span></td></tr>)}</tbody></table>{pairs.length===0&&<div className="empty">No results yet. Connect the backend and search a token for current provider data.</div>}</div>
-    </section>
-    <footer>NEXARA AI • Scores are heuristic, not probabilities. Crypto assets are high risk. No profits are guaranteed.</footer>
+    <header className="topbar"><div className="brand"><div className="brand-mark">N</div><div><div className="eyebrow">INTELLIGENCE / RESEARCH / SIMULATION</div><h1>NEXARA <span>AI</span></h1><p>Digital asset intelligence terminal</p></div></div><div className="top-actions"><span className="badge">● PAPER MODE ONLY</span><button className="secondary install-button" onClick={installApp}>Install app</button></div></header>
+    {installHelp&&<div className="notice">In Chrome, open the ⋮ menu and choose “Install app” or “Add to Home screen”.</div>}
+    <section className="hero-strip"><div><div className="eyebrow">MARKET OVERVIEW</div><h2>Research before you risk.</h2><p>Live provider data, transparent agent checks and simulated execution — all in one workspace.</p></div><div className="hero-status"><span className={apiStatus==='online'?'dot online':apiStatus==='offline'?'dot offline':'dot'}></span><div><b>{apiStatus==='online'?'API CONNECTED':apiStatus==='checking'?'CONNECTING':apiStatus==='offline'?'API OFFLINE':'AWAITING CONNECTION'}</b><small>Backend status</small></div></div></section>
+    <section className="metric-grid"><article className="metric"><small>VIRTUAL CASH</small><strong>{balance===null?'—':money(balance)}</strong><span>Simulated account balance</span></article><article className="metric"><small>OPEN POSITIONS</small><strong>{trades.length?openTrades:'0'}</strong><span>Paper ledger entries</span></article><article className="metric"><small>MARKET SOURCE</small><strong>DexScreener</strong><span>On-demand public lookup</span></article><article className="metric"><small>LIVE EXECUTION</small><strong className="mint">LOCKED</strong><span>No wallet or real orders</span></article></section>
+    <section className="panel connection"><div className="section-head"><div><small>SYSTEM CONFIGURATION</small><h2>Backend connection</h2></div><span className={apiStatus==='online'?'good':apiStatus==='offline'?'warn':'live'}>● {apiStatus.toUpperCase()}</span></div><form onSubmit={saveApi}><input value={apiDraft} onChange={e=>setApiDraft(e.target.value)} aria-label="Backend HTTPS URL" placeholder="https://your-nexara-api.example.com" inputMode="url"/><button type="submit" className="secondary">Save URL</button><button type="button" onClick={testConnection} disabled={apiStatus==='checking'}>{apiStatus==='checking'?'Testing…':'Test API'}</button></form><p className="status">{message}</p></section>
+    <nav className="workspace-tabs"><button className={tab==='markets'?'tab active':'tab'} onClick={()=>setTab('markets')}>◈ Market intelligence</button><button className={tab==='portfolio'?'tab active':'tab'} onClick={()=>{setTab('portfolio');void loadTrades();void loadAccount()}}>▤ Paper portfolio</button></nav>
+    {tab==='markets'?<div className="workspace"><section className="panel market-panel"><div className="section-head"><div><small>DISCOVERY ENGINE</small><h2>Token pair scanner</h2></div><span className="live">LIVE LOOKUP</span></div><form onSubmit={scan}><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Token search" placeholder="Search symbol or token name"/><button disabled={busy||!apiUrl}>{busy?'Scanning…':'Scan market'}</button></form><div className="table-wrap"><table><thead><tr><th>PAIR / DEX</th><th>PRICE</th><th>LIQUIDITY</th><th>24H VOLUME</th><th>CHAIN</th><th>QUALITY</th><th></th></tr></thead><tbody>{pairs.map((p,i)=><tr key={p.pair_address||i} className={selected?.pair_address===p.pair_address?'selected-row':''}><td><b>{p.base_token||'Unknown'}</b><small>{p.dex_id||'DEX'}</small></td><td>{money(p.price_usd)}</td><td>{compact(p.liquidity_usd)}</td><td>{compact(p.volume_24h_usd)}</td><td>{p.chain_id||'—'}</td><td><span className={p.data_quality==='complete'?'good':'warn'}>{p.data_quality}</span></td><td><button className="mini-button" onClick={()=>void analyze(p)}>Analyze</button></td></tr>)}</tbody></table>{pairs.length===0&&<div className="empty">No market pairs loaded. Connect the API and scan a token to begin.</div>}</div></section>
+    <aside className="panel research-panel"><div className="section-head"><div><small>AGENT INTELLIGENCE</small><h2>Research snapshot</h2></div><span className="live">12 AGENTS</span></div>{selected?<><div className="selected-asset"><b>{selected.base_token||'Selected asset'}</b><span>{selected.chain_id||'Unknown chain'} / {selected.dex_id||'DEX'}</span><strong>{money(selected.price_usd)}</strong></div><div className="quality-score"><div><small>MARKET QUALITY SCORE</small><b>{quality?.score==null?'—':Math.round(quality.score)+'/100'}</b></div><div className="score-track"><i style={{width:(quality?.score??0)+'%'}}/></div></div><button className="secondary full-button" onClick={()=>void analyze(selected)} disabled={agentBusy}>{agentBusy?'Running agents…':'Run agent analysis'}</button>{agents.length>0?<div className="agent-list">{agents.map(a=><div className="agent-row" key={a.agent}><div><b>{a.agent.replaceAll('_',' ')}</b><small>{a.status==='unavailable'?'UNAVAILABLE':a.score===null?'NO SCORE':'HEURISTIC'}</small></div><strong>{a.score===null?'N/A':Math.round(a.score)}</strong></div>)}</div>:<div className="empty compact-empty">Choose Analyze on a market pair to run the transparent research suite.</div>}{agents.length>0&&<p className="disclaimer">Scores are rule-based indicators, not probabilities or trade recommendations. Missing data is shown as unavailable.</p>}</>:<div className="empty">Select a market pair to inspect its research signals.</div>}</aside></div>:<section className="panel"><div className="section-head"><div><small>SIMULATION LEDGER</small><h2>Paper portfolio</h2></div><button className="secondary" onClick={()=>{void loadTrades();void loadAccount()}}>Refresh ledger</button></div><div className="portfolio-summary"><div><small>AVAILABLE VIRTUAL CASH</small><strong>{balance===null?'—':money(balance)}</strong></div><div><small>OPEN PAPER POSITIONS</small><strong>{openTrades}</strong></div><div><small>RECORDED TRADES</small><strong>{trades.length}</strong></div></div><div className="table-wrap"><table><thead><tr><th>ASSET</th><th>SIDE</th><th>QUANTITY</th><th>ENTRY PRICE</th><th>FEE</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody>{trades.map(t=><tr key={t.id}><td><b>{t.symbol}</b></td><td>{t.side}</td><td>{t.quantity.toPrecision(6)}</td><td>{money(t.entry_price)}</td><td>{money(t.fee_paid)}</td><td><span className={t.status==='OPEN'?'good':'warn'}>{t.status}</span></td><td>{new Date(t.created_at).toLocaleString()}</td></tr>)}</tbody></table>{trades.length===0&&<div className="empty">No paper trades recorded yet.</div>}</div><p className="disclaimer">The current backend supports simulated BUY entries only. Closing positions and realized P&amp;L are not implemented yet.</p></section>}
+    <section className="panel paper-ticket"><div><small>SIMULATED EXECUTION</small><h2>Paper order ticket</h2><p>Selected asset: <b>{selected?.base_token||'None selected'}</b> • {selected?money(selected.price_usd):'Choose a pair first'}</p></div><div className="ticket-controls"><label>Order size (USD)<input type="number" min="0.01" step="0.01" value={orderSize} onChange={e=>setOrderSize(e.target.value)}/></label><button onClick={()=>void paperBuy()} disabled={!selected||orderBusy||!apiUrl}>{orderBusy?'Submitting…':'Simulate BUY'}</button></div><p className="disclaimer">Paper only. This creates a virtual ledger entry and never sends a blockchain transaction. Risk controls and simulated fees apply.</p></section>
+    <footer><span>NEXARA AI</span> • Built for disciplined research • Crypto is high risk • No profits are guaranteed</footer>
   </main>;
 }
