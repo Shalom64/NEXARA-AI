@@ -17,7 +17,10 @@ def open_paper_trade(db: Session, token_address: str, symbol: str, price: float,
     if not token_address.strip() or price <= 0:
         raise ValueError("A token address and positive entry price are required.")
     account = get_or_create_account(db)
-    decision = assess_position(account.balance, requested_usd)
+    open_trades = db.query(PaperTrade).filter(PaperTrade.status == "OPEN").all()
+    current_exposure = sum(t.quantity * t.entry_price for t in open_trades)
+    decision = assess_position(account.balance, requested_usd,
+        current_exposure_usd=current_exposure)
     if not decision.allowed:
         raise ValueError(decision.reason)
     fee_rate = settings.paper_fee_bps / 10_000
