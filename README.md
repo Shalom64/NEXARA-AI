@@ -22,11 +22,11 @@ npm install
 npm run dev
 ```
 
-Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite.
+Optional: set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env`. The dashboard includes a provider-backed token-pair scanner and virtual-account balance view. It does not yet include the full multi-page dashboard or charting suite. Set `CORS_ORIGINS` in `.env` when the frontend is served from a different origin.
 
 ## Paper trading
 
-The default virtual starting balance is 5 USDT. Read the account at `GET /api/paper-trading/account`, view entries at `GET /api/paper-trading/trades`, and submit a simulated buy at `POST /api/paper-trading/orders`. Fees and adverse slippage are simulated. This MVP does not yet implement closing positions, stop-loss/take-profit execution, or realized-P&L analytics.
+The default virtual starting balance is 5 USDT. The `/api/agents/suite` endpoint exposes all twelve agents, and `POST /api/backtesting/ema` runs the EMA backtest against caller-supplied OHLC candles. Read the account at `GET /api/paper-trading/account`, view entries at `GET /api/paper-trading/trades`, and submit a simulated buy at `POST /api/paper-trading/orders`. Fees and adverse slippage are simulated. This MVP does not yet implement closing positions, stop-loss/take-profit execution, or realized-P&L analytics.
 
 ## Tests and CI
 
@@ -42,8 +42,9 @@ GitHub Actions is configured to run backend tests and build the frontend on push
 
 - `backend/`: FastAPI endpoints, configuration, SQLAlchemy persistence.
 - `market_data/`: DexScreener adapter and defensive pair normalization.
-- `agents/`: explainable market-quality assessment agent.
+- `agents/`: twelve transparent rule-based research agents; unsupported domains explicitly return unavailable scores.
 - `strategies/`: EMA calculations and basic EMA bias signal.
+- `backtesting/`: long-only EMA historical simulation with fee, slippage, equity curve, win rate, profit factor and drawdown metrics.
 - `risk/`: per-trade exposure sizing guardrail.
 - `paper_trading/`: virtual buy ledger with simulated fees and slippage.
 - `frontend/`: React + TypeScript + Vite scanner dashboard.
