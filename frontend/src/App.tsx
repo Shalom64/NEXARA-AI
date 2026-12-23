@@ -6,7 +6,7 @@ type Agent = { agent: string; score: number | null; status: string; evidence: st
 type Trade = { id: number; symbol: string; side: string; quantity: number; entry_price: number; fee_paid: number; status: string; created_at: string };
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 const savedApi = () => { try { return localStorage.getItem('nexara_api_url') ?? DEFAULT_API; } catch { return DEFAULT_API; } };
-const cleanApi = (value: string) => value.trim().replace(/\\/+$/, '');
+const cleanApi = (value: string) => value.trim().replace(/\/+$/, '');
 const money = (value?: number | null) => value == null || !Number.isFinite(value) ? '—' : value < 0.01 ? '$' + value.toPrecision(5) : '$' + value.toLocaleString(undefined, { maximumFractionDigits: 4 });
 const compact = (value?: number | null) => value == null ? '—' : '$' + Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2 }).format(value);
 
