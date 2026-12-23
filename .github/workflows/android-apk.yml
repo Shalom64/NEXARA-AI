@@ -25,7 +25,7 @@ jobs:
         working-directory: frontend
         run: |
           npm install
-          npm run build
+          npm run build -- --base=/assets/www/
       - name: Bundle dashboard into Android app
         run: |
           mkdir -p android/app/src/main/assets/www
