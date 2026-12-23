@@ -2,7 +2,7 @@ from agents.core import market_quality_agent
 from agents.suite import run_agent_suite
 from market_data.dexscreener import normalize_pair
 from risk.engine import assess_position
-from strategies.rules import ema, ema_cross_signal
+from strategies.rules import ema, ema_cross_signal, mean_reversion_signal, rsi, volume_breakout_signal
 
 def test_risk_caps_position_at_ten_percent():
     result = assess_position(5.0, 2.0)
@@ -39,3 +39,16 @@ def test_agent_suite_marks_missing_candles():
     trend = next(x for x in results if x["agent"] == "trend")
     assert trend["score"] is None
     assert trend["warnings"]
+
+def test_rsi_returns_values_for_sufficient_history():
+    values = rsi([float(x) for x in range(1, 20)], period=5)
+    assert values and values[-1] == 100.0
+
+def test_volume_breakout_requires_volume_and_price_confirmation():
+    closes = [float(x) for x in range(1, 22)]
+    volumes = [10.0] * 20 + [20.0]
+    assert volume_breakout_signal(closes, volumes, lookback=20) == "bullish_breakout"
+
+def test_mean_reversion_identifies_extreme_deviation():
+    values = [1.0] * 19 + [10.0]
+    assert mean_reversion_signal(values, lookback=20, z_threshold=2.0) == "overbought_watch"
