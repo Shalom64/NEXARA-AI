@@ -1,4 +1,5 @@
 from agents.core import market_quality_agent
+from agents.suite import run_agent_suite
 from market_data.dexscreener import normalize_pair
 from risk.engine import assess_position
 from strategies.rules import ema, ema_cross_signal
@@ -25,3 +26,16 @@ def test_agent_does_not_invent_missing_price():
     result = market_quality_agent({"price_usd": None, "liquidity_usd": None})
     assert result.score is None
     assert any("Missing USD price" in warning for warning in result.warnings)
+
+def test_agent_suite_returns_twelve_named_agents():
+    results = run_agent_suite({"price_usd": 1, "liquidity_usd": 12000, "volume_24h_usd": 5000})
+    assert len(results) == 12
+    assert results[0]["agent"] == "market_research"
+    assert results[8]["status"] == "unavailable"
+    assert results[8]["score"] is None
+
+def test_agent_suite_marks_missing_candles():
+    results = run_agent_suite({"price_usd": None})
+    trend = next(x for x in results if x["agent"] == "trend")
+    assert trend["score"] is None
+    assert trend["warnings"]
