@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from backend.config import settings
@@ -12,6 +13,9 @@ from backtesting.engine import run_ema_backtest
 
 app = FastAPI(title=settings.app_name, version="0.3.0",
     description="Transparent market research and paper-trading only. No live execution.")
+app.add_middleware(CORSMiddleware,
+    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
+    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 @app.on_event("startup")
 def startup():
