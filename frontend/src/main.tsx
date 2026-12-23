@@ -1,3 +1,4 @@
+// Android WebView loads the bundled Vite build from /assets/www/.
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
