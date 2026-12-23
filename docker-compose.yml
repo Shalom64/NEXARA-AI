@@ -1,0 +1,12 @@
+services:
+  nexara-api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - nexara-data:/app/data
+    restart: unless-stopped
+volumes:
+  nexara-data:
