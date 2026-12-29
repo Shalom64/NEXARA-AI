@@ -50,6 +50,10 @@ The Android project builds a sideloadable debug APK for Android 10+ (minSdk 29).
 
 The APK does not bundle the Python API server. To enable live scanning and the virtual account, deploy this backend to a public HTTPS host with persistent storage, then open **Connection Settings** in the app, enter the backend base URL (for example, `https://your-api-host.example`), save it, and test the connection. Configure `CORS_ORIGINS` to include `https://appassets.androidplatform.net` and any web dashboard origins you use. Configure `DATABASE_URL` for persistent storage on the host; the default SQLite file may be ephemeral on some hosting plans. Do not expose credentials in the frontend or APK. Without a deployed backend, the app shell opens but live scanner and account requests remain unavailable.
 
+## Pump.fun MCP + ChatGPT research
+
+See [Pump.fun MCP + ChatGPT research integration](docs/PUMPFUN_CHATGPT_RESEARCH.md) for the official read-only MCP connection, account eligibility, API-key security, permitted research use, and the separation between Pump.fun social research and independently sourced historical candles. The Pump.fun MCP key is not part of the NEXARA backend, frontend, or APK.
+
 ## Paper trading
 
 The default virtual starting balance is 5 USDT. The `/api/agents/suite` endpoint exposes all twelve agents, and `POST /api/backtesting/ema` runs the EMA backtest against caller-supplied OHLC candles. Read the account at `GET /api/paper-trading/account`, view entries at `GET /api/paper-trading/trades`, and submit a simulated buy at `POST /api/paper-trading/orders`. Fees and adverse slippage are simulated. This MVP does not yet implement closing positions, stop-loss/take-profit execution, or realized-P&L analytics.
